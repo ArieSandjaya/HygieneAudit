@@ -429,11 +429,17 @@ public class AuditService : IAuditService
     // ---------------------------------------------------------------- Laporan follow up
 
     public async Task<FollowUpReportDto> GetFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to)
+        => (await BuildFollowUpReportAsync(status, type, search, from, to, includePhotos: false)).Report;
+
+    // photos: kunci = FollowUpReportRow.No; hanya terisi bila includePhotos (untuk export Excel).
+    private async Task<(FollowUpReportDto Report, Dictionary<int, FollowUpRowPhotos> Photos)> BuildFollowUpReportAsync(
+        string? status, string? type, string? search, DateTime? from, DateTime? to, bool includePhotos)
     {
-        var audits = await _unitOfWork.Audits.GetCompletedForFollowUpReportAsync(type, search, from, to);
+        var audits = await _unitOfWork.Audits.GetCompletedForFollowUpReportAsync(type, search, from, to, includePhotos);
         var today = DateTime.Today;
 
         var rows = new List<FollowUpReportRow>();
+        var rowPhotos = new Dictionary<FollowUpReportRow, FollowUpRowPhotos>();
         foreach (var a in audits.OrderByDescending(a => a.Date))
         {
             // Temuan = item mandatori yang Fail, atau yang pernah di-follow up (kini sudah lulus).
@@ -452,7 +458,7 @@ public class AuditService : IAuditService
                 DateTime? resolvedDate = resolvedFu?.Date.Date;
                 var overdue = !resolved && target.HasValue && target.Value < today;
 
-                rows.Add(new FollowUpReportRow
+                var reportRow = new FollowUpReportRow
                 {
                     AuditId = a.Id,
                     TenantId = a.TenantId,
@@ -474,7 +480,17 @@ public class AuditService : IAuditService
                     ResolvedDate = resolvedDate,
                     DaysToResolve = resolvedDate.HasValue ? Math.Max(0, (resolvedDate.Value - a.Date.Date).Days) : (int?)null,
                     ResolvedLate = resolvedDate.HasValue && target.HasValue && resolvedDate.Value > target.Value
-                });
+                };
+                rows.Add(reportRow);
+
+                if (includePhotos)
+                {
+                    rowPhotos[reportRow] = new FollowUpRowPhotos
+                    {
+                        Finding = i.Photos.OrderBy(p => p.Id).Select(p => p.PhotoUrl).ToList(),
+                        FollowUp = last?.Photos.OrderBy(p => p.Id).Select(p => p.PhotoUrl).ToList() ?? new List<string>()
+                    };
+                }
             }
         }
 
@@ -486,11 +502,14 @@ public class AuditService : IAuditService
         }
 
         for (int n = 0; n < rows.Count; n++) rows[n].No = n + 1;
+        var photosByNo = new Dictionary<int, FollowUpRowPhotos>();
+        foreach (var r in rows)
+            if (rowPhotos.TryGetValue(r, out var ph)) photosByNo[r.No] = ph;
 
         var resolvedRows = rows.Where(r => r.Status == "RESOLVED").ToList();
         var withDays = resolvedRows.Where(r => r.DaysToResolve.HasValue).ToList();
 
-        return new FollowUpReportDto
+        var dto = new FollowUpReportDto
         {
             Rows = rows,
             Summary = new FollowUpReportSummary
@@ -506,11 +525,12 @@ public class AuditService : IAuditService
                 TotalFollowUps = rows.Sum(r => r.FollowUpCount)
             }
         };
+        return (dto, photosByNo);
     }
 
-    public async Task<byte[]> ExportFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to)
+    public async Task<byte[]> ExportFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to, string? uploadsFolder = null)
     {
-        var report = await GetFollowUpReportAsync(status, type, search, from, to);
+        var (report, photos) = await BuildFollowUpReportAsync(status, type, search, from, to, includePhotos: true);
 
         var statusText = status?.Trim().ToLowerInvariant() switch
         {
@@ -525,7 +545,7 @@ public class AuditService : IAuditService
         if (from.HasValue || to.HasValue)
             parts.Add($"Tanggal audit: {(from.HasValue ? from.Value.ToString("dd/MM/yyyy") : "-")} s/d {(to.HasValue ? to.Value.ToString("dd/MM/yyyy") : "-")}");
 
-        return FollowUpReportExcelBuilder.Build(report, string.Join(" | ", parts));
+        return FollowUpReportExcelBuilder.Build(report, string.Join(" | ", parts), photos, uploadsFolder);
     }
 
     // ── Laporan gabungan: hasil audit + follow up ────────────────────────────────

@@ -78,7 +78,7 @@ namespace WebApps.Controllers.Api
             [FromUri] DateTime? dateFrom = null,
             [FromUri] DateTime? dateTo = null)
         {
-            var bytes = await _auditService.ExportFollowUpReportAsync(status, type, search, dateFrom, dateTo);
+            var bytes = await _auditService.ExportFollowUpReportAsync(status, type, search, dateFrom, dateTo, PhotoStorage.UploadsFolder);
             var response = new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new ByteArrayContent(bytes)

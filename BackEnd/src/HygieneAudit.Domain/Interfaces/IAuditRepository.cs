@@ -24,5 +24,5 @@ public interface IAuditRepository : IRepository<Audit>
     Task<string?> GetFollowUpPhotoUrlAsync(int photoId);
     // Audit COMPLETED + items + riwayat follow up (+PIC) untuk laporan follow up. Tanpa foto.
     // type: "gas" / "nogas" / null; search: nama tenant; from/to: tanggal audit (to inklusif).
-    Task<IEnumerable<Audit>> GetCompletedForFollowUpReportAsync(string? type, string? search, DateTime? from, DateTime? to);
+    Task<IEnumerable<Audit>> GetCompletedForFollowUpReportAsync(string? type, string? search, DateTime? from, DateTime? to, bool includePhotos = false);
 }

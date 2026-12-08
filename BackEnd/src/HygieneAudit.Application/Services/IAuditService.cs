@@ -29,7 +29,7 @@ public interface IAuditService
     Task<string?> GetFollowUpPhotoUrlAsync(int photoId);
     // Laporan follow up. status: all | unresolved | overdue | resolved.
     Task<FollowUpReportDto> GetFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to);
-    Task<byte[]> ExportFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to);
+    Task<byte[]> ExportFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to, string? uploadsFolder = null);
     Task<byte[]> ExportExcelAsync(string? status, string? type, string? search, string? uploadsFolder = null, DateTime? from = null, DateTime? to = null, string? result = null);
 
     // Laporan gabungan hasil audit + follow up per audit.

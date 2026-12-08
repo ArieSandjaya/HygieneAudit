@@ -7,22 +7,44 @@ namespace HygieneAudit.Application.Services;
 // Export Excel untuk laporan follow up (2 sheet: Ringkasan dan Detail Follow Up).
 // Memakai helper dan stylesheet bersama dari ExcelBuilder:
 // 1 blue header | 2 indigo header | 3 data | 4 alt data | 5 hijau (center) | 6 merah (center)
+// Foto per baris temuan (nama file di folder upload, atau data URL lama).
+public class FollowUpRowPhotos
+{
+    public List<string> Finding { get; set; } = new();    // foto temuan saat audit
+    public List<string> FollowUp { get; set; } = new();   // foto follow up terakhir
+}
+
 public static class FollowUpReportExcelBuilder
 {
-    const int DetailColumns = 15;   // A..O
+    const int DataColumns   = 15;   // A..O
+    const int PhotosPerKind = 3;    // Foto Temuan 1-3 (P..R) dan Foto Follow Up 1-3 (S..U)
+    const int DetailColumns = DataColumns + PhotosPerKind * 2;   // A..U
 
-    public static byte[] Build(FollowUpReportDto report, string filterText)
+    public static byte[] Build(FollowUpReportDto report, string filterText,
+        IReadOnlyDictionary<int, FollowUpRowPhotos>? photos = null, string? uploadsFolder = null)
     {
+        var imgs = new List<ExcelBuilder.Img>();
+        var pins = new List<ExcelBuilder.Pin>();
+        var detailXml = DetailSheet(report.Rows, photos, uploadsFolder, imgs, pins);
+        bool hasImages = imgs.Count > 0;
+
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
         {
-            ExcelBuilder.Txt(zip, "[Content_Types].xml",        ContentTypes());
+            ExcelBuilder.Txt(zip, "[Content_Types].xml",        ContentTypes(imgs));
             ExcelBuilder.Txt(zip, "_rels/.rels",                ExcelBuilder.RootRels());
             ExcelBuilder.Txt(zip, "xl/workbook.xml",            Workbook(report.Rows.Count));
             ExcelBuilder.Txt(zip, "xl/_rels/workbook.xml.rels", WorkbookRels());
             ExcelBuilder.Txt(zip, "xl/styles.xml",              ExcelBuilder.StyleSheet());
             ExcelBuilder.Txt(zip, "xl/worksheets/sheet1.xml",   SummarySheet(report.Summary, filterText));
-            ExcelBuilder.Txt(zip, "xl/worksheets/sheet2.xml",   DetailSheet(report.Rows));
+            ExcelBuilder.Txt(zip, "xl/worksheets/sheet2.xml",   detailXml);
+            if (hasImages)
+            {
+                ExcelBuilder.Txt(zip, "xl/worksheets/_rels/sheet2.xml.rels", ExcelBuilder.Sheet2Rels(true));
+                ExcelBuilder.Txt(zip, "xl/drawings/drawing1.xml",            ExcelBuilder.DrawingXml(pins));
+                ExcelBuilder.Txt(zip, "xl/drawings/_rels/drawing1.xml.rels", ExcelBuilder.DrawingRels(imgs));
+                foreach (var img in imgs) ExcelBuilder.Raw(zip, "xl/media/" + img.File, img.Data);
+            }
         }
         return ms.ToArray();
     }
@@ -57,7 +79,7 @@ public static class FollowUpReportExcelBuilder
 
     // ── workbook parts ────────────────────────────────────────────────────────────
 
-    static string ContentTypes() =>
+    static string ContentTypes(List<ExcelBuilder.Img> imgs) =>
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
         "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
@@ -66,6 +88,11 @@ public static class FollowUpReportExcelBuilder
         "<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
         "<Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
         "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
+        (imgs.Count > 0
+            ? "<Override PartName=\"/xl/drawings/drawing1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>" +
+              string.Concat(imgs.Select(i => i.Ext).Distinct().Select(ext =>
+                  $"<Default Extension=\"{ext}\" ContentType=\"{(ext == "png" ? "image/png" : ext == "gif" ? "image/gif" : "image/jpeg")}\"/>"))
+            : "") +
         "</Types>";
 
     static string Workbook(int rowCount)
@@ -146,18 +173,22 @@ public static class FollowUpReportExcelBuilder
 
     // ── sheet 2: detail ───────────────────────────────────────────────────────────
 
-    static string DetailSheet(List<FollowUpReportRow> rows)
+    static string DetailSheet(List<FollowUpReportRow> rows, IReadOnlyDictionary<int, FollowUpRowPhotos>? photos,
+        string? uploadsFolder, List<ExcelBuilder.Img> imgs, List<ExcelBuilder.Pin> pins)
     {
-        var widths = new[] { 5, 22, 12, 20, 30, 32, 12, 13, 9, 12, 16, 8, 32, 12, 10 };
+        var widths = new[] { 5, 22, 12, 20, 30, 32, 12, 13, 9, 12, 16, 8, 32, 12, 10, 18, 18, 18, 18, 18, 18 };
         var headers = new[]
         {
             "No", "Tenant", "Tgl Audit", "Kategori", "Item Checklist", "Temuan", "Target Follow Up", "Status",
-            "Jml Follow Up", "Follow Up Terakhir", "Oleh", "Hasil", "Catatan Follow Up", "Tgl Selesai", "Durasi (hari)"
+            "Jml Follow Up", "Follow Up Terakhir", "Oleh", "Hasil", "Catatan Follow Up", "Tgl Selesai", "Durasi (hari)",
+            "Foto Temuan 1", "Foto Temuan 2", "Foto Temuan 3", "Foto Follow Up 1", "Foto Follow Up 2", "Foto Follow Up 3"
         };
+        int imgId = 1;
 
         var sb = new StringBuilder(8192);
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
-        sb.Append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+        sb.Append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" " +
+                  "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
         sb.Append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
         sb.Append("<cols>");
         for (int i = 0; i < widths.Length; i++)
@@ -184,7 +215,24 @@ public static class FollowUpReportExcelBuilder
                 _          => "Terbuka"
             };
 
-            sb.Append($"<row r=\"{r}\">");
+            FollowUpRowPhotos? rp = null;
+            photos?.TryGetValue(x.No, out rp);
+            var slots = new List<(int Col, string Url)>();
+            if (rp != null)
+            {
+                for (int k = 0; k < Math.Min(PhotosPerKind, rp.Finding.Count); k++)  slots.Add((DataColumns + k, rp.Finding[k]));
+                for (int k = 0; k < Math.Min(PhotosPerKind, rp.FollowUp.Count); k++) slots.Add((DataColumns + PhotosPerKind + k, rp.FollowUp[k]));
+            }
+            // Baris dipertinggi hanya bila ada foto yang benar-benar bisa dibaca.
+            var resolvedPhotos = new List<(int Col, string Ext, byte[] Data)>();
+            foreach (var (col, url) in slots)
+            {
+                var (ext, data) = ExcelBuilder.ResolvePhoto(url, uploadsFolder);
+                if (data.Length > 0) resolvedPhotos.Add((col, ext, data));
+            }
+            var htAttr = resolvedPhotos.Count > 0 ? $" ht=\"{ExcelBuilder.PhotoRowHt}\" customHeight=\"1\"" : "";
+
+            sb.Append($"<row r=\"{r}\"{htAttr}>");
             sb.Append(Nc(0,  r, s, x.No));
             sb.Append(Tc(1,  r, s, x.TenantName));
             sb.Append(Tc(2,  r, s, D(x.AuditDate)));
@@ -200,12 +248,21 @@ public static class FollowUpReportExcelBuilder
             sb.Append(Tc(12, r, s, x.LastFollowUpNote));
             sb.Append(Tc(13, r, s, D(x.ResolvedDate)));
             if (x.DaysToResolve.HasValue) sb.Append(Nc(14, r, s, x.DaysToResolve.Value)); else sb.Append(Tc(14, r, s, null));
+            for (int pc = DataColumns; pc < DetailColumns; pc++) sb.Append($"<c r=\"{Col(pc)}{r}\" s=\"{s}\"/>");
             sb.Append("</row>");
+
+            foreach (var (col, ext, data) in resolvedPhotos)
+            {
+                imgs.Add(new ExcelBuilder.Img { File = $"image{imgId}.{ext}", Ext = ext, Data = data });
+                pins.Add(new ExcelBuilder.Pin { Col = col, Row = r - 1, Rid = $"rId{imgId}", Id = imgId });
+                imgId++;
+            }
             r++; alt = !alt;
         }
 
         sb.Append("</sheetData>");
         sb.Append($"<autoFilter ref=\"A1:{Col(DetailColumns - 1)}{Math.Max(1, r - 1)}\"/>");
+        if (imgs.Count > 0) sb.Append("<drawing r:id=\"rId1\"/>");
         sb.Append("</worksheet>");
         return sb.ToString();
     }

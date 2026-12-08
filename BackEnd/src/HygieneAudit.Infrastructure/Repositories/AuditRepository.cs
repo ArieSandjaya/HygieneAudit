@@ -293,7 +293,7 @@ public class AuditRepository : Repository<Audit>, IAuditRepository
         return photo?.PhotoUrl;
     }
 
-    public async Task<IEnumerable<Audit>> GetCompletedForFollowUpReportAsync(string? type, string? search, DateTime? from, DateTime? to)
+    public async Task<IEnumerable<Audit>> GetCompletedForFollowUpReportAsync(string? type, string? search, DateTime? from, DateTime? to, bool includePhotos = false)
     {
         var query = _context.Audits
             .AsNoTracking()
@@ -303,6 +303,14 @@ public class AuditRepository : Repository<Audit>, IAuditRepository
                 .ThenInclude(i => i.FollowUps)
                     .ThenInclude(f => f.Pic)
             .Where(a => a.Status == AuditStatus.Completed);
+
+        // Foto hanya dimuat untuk export Excel (nama file / data URL lama bisa besar).
+        if (includePhotos)
+        {
+            query = query
+                .Include(a => a.Items).ThenInclude(i => i.Photos)
+                .Include(a => a.Items).ThenInclude(i => i.FollowUps).ThenInclude(f => f.Photos);
+        }
 
         if (!string.IsNullOrEmpty(type) && type != "all")
         {

@@ -11,7 +11,7 @@ public static class ExcelBuilder
     const long ImgW  = 1_143_000L; // 120 px × 9525 EMU/px
     const long ImgH  =   857_250L; //  90 px × 9525 EMU/px
     const long PinOff =    76_200L; //   8 px cell-edge padding
-    const double PhotoRowHt = 85.0; // row height (pts) for rows containing photos
+    internal const double PhotoRowHt = 85.0; // row height (pts) for rows containing photos
     const int MaxPhotos     = 5;
     const int PhotoStartCol = 7;    // 0-based index = column H
 
@@ -21,8 +21,8 @@ public static class ExcelBuilder
 
     static readonly string[] Cols = { "A","B","C","D","E","F","G","H","I","J","K","L" };
 
-    private struct Img { public string File; public string Ext; public byte[] Data; }
-    private struct Pin { public int Col; public int Row; public string Rid; public int Id; } // Row is 0-based
+    internal struct Img { public string File; public string Ext; public byte[] Data; }
+    internal struct Pin { public int Col; public int Row; public string Rid; public int Id; } // Row is 0-based
 
     // ── Public entry point ────────────────────────────────────────────────────────
 
@@ -65,7 +65,7 @@ public static class ExcelBuilder
         w.Write(content);
     }
 
-    static void Raw(ZipArchive z, string path, byte[] data)
+    internal static void Raw(ZipArchive z, string path, byte[] data)
     {
         var e = z.CreateEntry(path, CompressionLevel.Fastest);
         using var s = e.Open();
@@ -137,7 +137,7 @@ public static class ExcelBuilder
         "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
         "</Relationships>";
 
-    static string Sheet2Rels(bool hasImages) =>
+    internal static string Sheet2Rels(bool hasImages) =>
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
         "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
         (hasImages ? "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/drawing1.xml\"/>" : "") +
@@ -362,7 +362,7 @@ public static class ExcelBuilder
 
     // ── Drawing XML ───────────────────────────────────────────────────────────────
 
-    static string DrawingXml(List<Pin> pins)
+    internal static string DrawingXml(List<Pin> pins)
     {
         var sb = new StringBuilder(512 * pins.Count + 256);
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
@@ -386,7 +386,7 @@ public static class ExcelBuilder
         return sb.ToString();
     }
 
-    static string DrawingRels(List<Img> imgs)
+    internal static string DrawingRels(List<Img> imgs)
     {
         var sb = new StringBuilder(256 + imgs.Count * 160);
         sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
@@ -402,7 +402,7 @@ public static class ExcelBuilder
     // ── Photo resolver ────────────────────────────────────────────────────────────
 
     // Handles both legacy base64 data URLs and current filename storage.
-    static (string ext, byte[] data) ResolvePhoto(string? url, string? uploadsFolder)
+    internal static (string ext, byte[] data) ResolvePhoto(string? url, string? uploadsFolder)
     {
         if (string.IsNullOrEmpty(url)) return ("jpg", Array.Empty<byte>());
 
