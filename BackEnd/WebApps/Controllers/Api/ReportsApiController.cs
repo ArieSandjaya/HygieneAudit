@@ -24,9 +24,11 @@ namespace WebApps.Controllers.Api
         public async Task<IHttpActionResult> GetLatestPerTenant(
             [FromUri] string status = "all",
             [FromUri] string type = "all",
-            [FromUri] string search = "")
+            [FromUri] string search = "",
+            [FromUri] DateTime? dateFrom = null,
+            [FromUri] DateTime? dateTo = null)
         {
-            var report = await _auditService.GetExcelReportAsync(status, type, search);
+            var report = await _auditService.GetExcelReportAsync(status, type, search, dateFrom, dateTo);
             return Ok(report);
         }
 
@@ -34,9 +36,11 @@ namespace WebApps.Controllers.Api
         public async Task<HttpResponseMessage> ExportExcel(
             [FromUri] string status = "all",
             [FromUri] string type = "all",
-            [FromUri] string search = "")
+            [FromUri] string search = "",
+            [FromUri] DateTime? dateFrom = null,
+            [FromUri] DateTime? dateTo = null)
         {
-            var bytes = await _auditService.ExportExcelAsync(status, type, search, PhotoStorage.UploadsFolder);
+            var bytes = await _auditService.ExportExcelAsync(status, type, search, PhotoStorage.UploadsFolder, dateFrom, dateTo);
             var response = new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new ByteArrayContent(bytes)

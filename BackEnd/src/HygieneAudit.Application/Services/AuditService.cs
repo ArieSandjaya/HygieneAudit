@@ -213,9 +213,9 @@ public class AuditService : IAuditService
         return await _unitOfWork.Audits.GetTenantHistoryAsync(tenantId);
     }
 
-    public async Task<ExcelReportDto> GetExcelReportAsync(string? status, string? type, string? search)
+    public async Task<ExcelReportDto> GetExcelReportAsync(string? status, string? type, string? search, DateTime? from = null, DateTime? to = null)
     {
-        var audits = await _unitOfWork.Audits.GetFilteredAsync(status, type, search);
+        var audits = await _unitOfWork.Audits.GetFilteredAsync(status, type, search, from, to);
 
         var rows = new List<ExcelReportRow>();
         int no = 1;
@@ -262,9 +262,9 @@ public class AuditService : IAuditService
         };
     }
 
-    public async Task<byte[]> ExportExcelAsync(string? status, string? type, string? search, string? uploadsFolder = null)
+    public async Task<byte[]> ExportExcelAsync(string? status, string? type, string? search, string? uploadsFolder = null, DateTime? from = null, DateTime? to = null)
     {
-        var audits = await _unitOfWork.Audits.GetFilteredAsync(status, type, search);
+        var audits = await _unitOfWork.Audits.GetFilteredAsync(status, type, search, from, to);
         return ExcelBuilder.Build(audits, uploadsFolder);
     }
 

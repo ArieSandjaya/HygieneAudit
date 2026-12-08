@@ -92,7 +92,7 @@ public class AuditRepository : Repository<Audit>, IAuditRepository
             .ToList();
     }
 
-    public async Task<IEnumerable<Audit>> GetFilteredAsync(string? status, string? type, string? search)
+    public async Task<IEnumerable<Audit>> GetFilteredAsync(string? status, string? type, string? search, DateTime? from = null, DateTime? to = null)
     {
         var query = _context.Audits
             .Include(a => a.Tenant)
@@ -116,6 +116,17 @@ public class AuditRepository : Repository<Audit>, IAuditRepository
 
         if (!string.IsNullOrEmpty(search))
             query = query.Where(a => a.Tenant.Name.Contains(search));
+
+        // Rentang tanggal audit (inklusif). Diterapkan sebelum dikelompokkan, sehingga
+        // yang tampil adalah audit terbaru tiap tenant DI DALAM rentang tersebut.
+        if (from.HasValue)
+            query = query.Where(a => a.Date >= from.Value.Date);
+
+        if (to.HasValue)
+        {
+            var end = to.Value.Date.AddDays(1);
+            query = query.Where(a => a.Date < end);
+        }
 
         var audits = await query.ToListAsync();
         return audits

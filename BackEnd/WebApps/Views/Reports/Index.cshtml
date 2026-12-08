@@ -25,7 +25,7 @@
     <div class="card mb-4">
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-3">
+                <div class="col-lg-2 col-md-4 col-6">
                     <label class="form-label">Status</label>
                     <select class="form-select" data-bind="value: filter.status, event: { change: loadReport }">
                         <option value="all">Semua</option>
@@ -33,7 +33,7 @@
                         <option value="Draft">Draft</option>
                     </select>
                 </div>
-                <div class="col-md-3">
+                <div class="col-lg-2 col-md-4 col-6">
                     <label class="form-label">Tipe</label>
                     <select class="form-select" data-bind="value: filter.type, event: { change: loadReport }">
                         <option value="all">Semua</option>
@@ -41,7 +41,15 @@
                         <option value="nogas">Tanpa Gas</option>
                     </select>
                 </div>
-                <div class="col-md-6">
+                <div class="col-lg-2 col-md-4 col-6">
+                    <label class="form-label">Start Date</label>
+                    <input type="date" class="form-control" data-bind="value: filter.from, css: { 'is-invalid': rangeInvalid }, event: { change: loadReport }" />
+                </div>
+                <div class="col-lg-2 col-md-4 col-6">
+                    <label class="form-label">End Date</label>
+                    <input type="date" class="form-control" data-bind="value: filter.to, css: { 'is-invalid': rangeInvalid }, event: { change: loadReport }" />
+                </div>
+                <div class="col-lg-4 col-md-8 col-12">
                     <label class="form-label">Cari Tenant</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bx bx-search"></i></span>

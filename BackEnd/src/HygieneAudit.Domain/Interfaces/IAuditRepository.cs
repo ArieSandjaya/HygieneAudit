@@ -10,7 +10,7 @@ public interface IAuditRepository : IRepository<Audit>
     Task<Audit?> GetByIdForDisplayAsync(string id);
     Task<IEnumerable<Audit>> GetByTenantIdAsync(int tenantId);
     Task<IEnumerable<Audit>> GetLatestPerTenantAsync();
-    Task<IEnumerable<Audit>> GetFilteredAsync(string? status, string? type, string? search);
+    Task<IEnumerable<Audit>> GetFilteredAsync(string? status, string? type, string? search, DateTime? from = null, DateTime? to = null);
     Task<TenantHistory> GetTenantHistoryAsync(int tenantId);
     Task<IEnumerable<Audit>> GetRecentAsync(int picId, bool isAdmin, int limit = 100);
     Task<string?> GetPhotoUrlAsync(int photoId);
