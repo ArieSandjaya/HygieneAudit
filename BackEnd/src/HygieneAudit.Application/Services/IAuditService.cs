@@ -35,5 +35,5 @@ public interface IAuditService
     // Laporan gabungan hasil audit + follow up per audit.
     // status: all | findings | unresolved | overdue | clean
     Task<AuditFollowUpReportDto> GetAuditFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to);
-    Task<byte[]> ExportAuditFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to);
+    Task<byte[]> ExportAuditFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to, string? uploadsFolder = null);
 }

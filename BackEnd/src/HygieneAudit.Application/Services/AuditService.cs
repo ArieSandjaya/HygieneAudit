@@ -551,10 +551,16 @@ public class AuditService : IAuditService
     // ── Laporan gabungan: hasil audit + follow up ────────────────────────────────
 
     public async Task<AuditFollowUpReportDto> GetAuditFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to)
+        => (await BuildAuditFollowUpReportAsync(status, type, search, from, to, includePhotos: false)).Report;
+
+    // Foto disimpan terpisah dari DTO (hanya untuk export Excel) agar JSON laporan tidak membengkak.
+    private async Task<(AuditFollowUpReportDto Report, AuditFollowUpPhotoMap Photos)> BuildAuditFollowUpReportAsync(
+        string? status, string? type, string? search, DateTime? from, DateTime? to, bool includePhotos)
     {
-        var audits = await _unitOfWork.Audits.GetCompletedForFollowUpReportAsync(type, search, from, to);
+        var audits = await _unitOfWork.Audits.GetCompletedForFollowUpReportAsync(type, search, from, to, includePhotos);
         var today = DateTime.Today;
         var rows = new List<AuditFollowUpReportRow>();
+        var photoMap = new AuditFollowUpPhotoMap();
 
         foreach (var a in audits.OrderByDescending(a => a.Date))
         {
@@ -574,7 +580,7 @@ public class AuditService : IAuditService
                 var resolvedDate = resolvedFu?.Date.Date;
                 var overdue = !resolved && target.HasValue && target.Value < today;
 
-                items.Add(new AuditFollowUpFinding
+                var finding = new AuditFollowUpFinding
                 {
                     Category = i.Category,
                     ItemName = i.Name,
@@ -590,7 +596,16 @@ public class AuditService : IAuditService
                         Result = f.Result.ToString().ToUpper(),
                         Note = f.Note ?? string.Empty
                     }).ToList()
-                });
+                };
+                items.Add(finding);
+
+                if (includePhotos)
+                {
+                    photoMap.Finding[finding] = i.Photos.OrderBy(p => p.Id).Select(p => p.PhotoUrl).ToList();
+                    // finding.FollowUps mengikuti urutan fus (Select mempertahankan urutan).
+                    for (int k = 0; k < fus.Count; k++)
+                        photoMap.Event[finding.FollowUps[k]] = fus[k].Photos.OrderBy(p => p.Id).Select(p => p.PhotoUrl).ToList();
+                }
             }
 
             var total = scored.Count;
@@ -634,7 +649,7 @@ public class AuditService : IAuditService
         for (int n = 0; n < rows.Count; n++) rows[n].No = n + 1;
 
         var rated = rows.Where(r => r.TotalItems > 0).ToList();
-        return new AuditFollowUpReportDto
+        var dto = new AuditFollowUpReportDto
         {
             Rows = rows,
             Summary = new AuditFollowUpReportSummary
@@ -650,11 +665,12 @@ public class AuditService : IAuditService
                 AverageCurrentRate = rated.Count > 0 ? Math.Round(rated.Average(r => r.CurrentRate), 1) : 0
             }
         };
+        return (dto, photoMap);
     }
 
-    public async Task<byte[]> ExportAuditFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to)
+    public async Task<byte[]> ExportAuditFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to, string? uploadsFolder = null)
     {
-        var report = await GetAuditFollowUpReportAsync(status, type, search, from, to);
+        var (report, photos) = await BuildAuditFollowUpReportAsync(status, type, search, from, to, includePhotos: true);
 
         var statusText = status?.Trim().ToLowerInvariant() switch
         {
@@ -670,6 +686,6 @@ public class AuditService : IAuditService
         if (from.HasValue || to.HasValue)
             parts.Add($"Tanggal audit: {(from.HasValue ? from.Value.ToString("dd/MM/yyyy") : "-")} s/d {(to.HasValue ? to.Value.ToString("dd/MM/yyyy") : "-")}");
 
-        return AuditFollowUpReportExcelBuilder.Build(report, string.Join(" | ", parts));
+        return AuditFollowUpReportExcelBuilder.Build(report, string.Join(" | ", parts), photos, uploadsFolder);
     }
 }
