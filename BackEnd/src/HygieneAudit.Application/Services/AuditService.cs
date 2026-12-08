@@ -278,8 +278,9 @@ public class AuditService : IAuditService
 
         return audits.Where(a =>
         {
-            var (total, pass, _) = AuditScoring.Count(a.Items);
-            bool isPass = AuditScoring.Rate(pass, total) >= 100;
+            // Tepat 100% = tidak ada item Fail (Rate dibulatkan, jadi 99,5% tidak boleh dianggap Pass).
+            var (total, pass, fail) = AuditScoring.Count(a.Items);
+            bool isPass = total > 0 && fail == 0 && pass == total;
             return wantPass ? isPass : !isPass;
         }).ToList();
     }
