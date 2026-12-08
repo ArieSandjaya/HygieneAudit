@@ -6,6 +6,7 @@ function ReportsViewModel() {
     self.filter = {
         status: ko.observable('all'),
         type: ko.observable('all'),
+        result: ko.observable('all'),
         search: ko.observable(''),
         from: ko.observable(''),
         to: ko.observable('')
@@ -14,6 +15,7 @@ function ReportsViewModel() {
     function queryString() {
         return 'status=' + encodeURIComponent(self.filter.status()) +
             '&type=' + encodeURIComponent(self.filter.type()) +
+            '&result=' + encodeURIComponent(self.filter.result()) +
             '&search=' + encodeURIComponent(self.filter.search()) +
             '&dateFrom=' + encodeURIComponent(self.filter.from()) +
             '&dateTo=' + encodeURIComponent(self.filter.to());

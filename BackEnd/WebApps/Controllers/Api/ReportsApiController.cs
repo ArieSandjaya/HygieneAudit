@@ -26,9 +26,10 @@ namespace WebApps.Controllers.Api
             [FromUri] string type = "all",
             [FromUri] string search = "",
             [FromUri] DateTime? dateFrom = null,
-            [FromUri] DateTime? dateTo = null)
+            [FromUri] DateTime? dateTo = null,
+            [FromUri] string result = "all")
         {
-            var report = await _auditService.GetExcelReportAsync(status, type, search, dateFrom, dateTo);
+            var report = await _auditService.GetExcelReportAsync(status, type, search, dateFrom, dateTo, result);
             return Ok(report);
         }
 
@@ -38,9 +39,10 @@ namespace WebApps.Controllers.Api
             [FromUri] string type = "all",
             [FromUri] string search = "",
             [FromUri] DateTime? dateFrom = null,
-            [FromUri] DateTime? dateTo = null)
+            [FromUri] DateTime? dateTo = null,
+            [FromUri] string result = "all")
         {
-            var bytes = await _auditService.ExportExcelAsync(status, type, search, PhotoStorage.UploadsFolder, dateFrom, dateTo);
+            var bytes = await _auditService.ExportExcelAsync(status, type, search, PhotoStorage.UploadsFolder, dateFrom, dateTo, result);
             var response = new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new ByteArrayContent(bytes)

@@ -19,7 +19,7 @@ public interface IAuditService
     // values so the caller can delete the files from disk. Throws if not a draft.
     Task<IReadOnlyList<string>> DeleteDraftAuditAsync(string id);
     Task<TenantHistory> GetTenantHistoryAsync(int tenantId);
-    Task<ExcelReportDto> GetExcelReportAsync(string? status, string? type, string? search, DateTime? from = null, DateTime? to = null);
+    Task<ExcelReportDto> GetExcelReportAsync(string? status, string? type, string? search, DateTime? from = null, DateTime? to = null, string? result = null);
     // ---- Follow up ----
     Task<IEnumerable<FollowUpAuditSummary>> GetFollowUpAuditsAsync();
     Task<FollowUpDetailResponse?> GetFollowUpDetailAsync(string auditId);
@@ -30,7 +30,7 @@ public interface IAuditService
     // Laporan follow up. status: all | unresolved | overdue | resolved.
     Task<FollowUpReportDto> GetFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to);
     Task<byte[]> ExportFollowUpReportAsync(string? status, string? type, string? search, DateTime? from, DateTime? to);
-    Task<byte[]> ExportExcelAsync(string? status, string? type, string? search, string? uploadsFolder = null, DateTime? from = null, DateTime? to = null);
+    Task<byte[]> ExportExcelAsync(string? status, string? type, string? search, string? uploadsFolder = null, DateTime? from = null, DateTime? to = null, string? result = null);
 
     // Laporan gabungan hasil audit + follow up per audit.
     // status: all | findings | unresolved | overdue | clean

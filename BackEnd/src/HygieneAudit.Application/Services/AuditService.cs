@@ -213,9 +213,9 @@ public class AuditService : IAuditService
         return await _unitOfWork.Audits.GetTenantHistoryAsync(tenantId);
     }
 
-    public async Task<ExcelReportDto> GetExcelReportAsync(string? status, string? type, string? search, DateTime? from = null, DateTime? to = null)
+    public async Task<ExcelReportDto> GetExcelReportAsync(string? status, string? type, string? search, DateTime? from = null, DateTime? to = null, string? result = null)
     {
-        var audits = await _unitOfWork.Audits.GetFilteredAsync(status, type, search, from, to);
+        var audits = FilterByResult(await _unitOfWork.Audits.GetFilteredAsync(status, type, search, from, to), result);
 
         var rows = new List<ExcelReportRow>();
         int no = 1;
@@ -262,10 +262,26 @@ public class AuditService : IAuditService
         };
     }
 
-    public async Task<byte[]> ExportExcelAsync(string? status, string? type, string? search, string? uploadsFolder = null, DateTime? from = null, DateTime? to = null)
+    public async Task<byte[]> ExportExcelAsync(string? status, string? type, string? search, string? uploadsFolder = null, DateTime? from = null, DateTime? to = null, string? result = null)
     {
-        var audits = await _unitOfWork.Audits.GetFilteredAsync(status, type, search, from, to);
+        var audits = FilterByResult(await _unitOfWork.Audits.GetFilteredAsync(status, type, search, from, to), result);
         return ExcelBuilder.Build(audits, uploadsFolder);
+    }
+
+    // result: all | pass (100%) | fail (< 100%). Pass rate dihitung dari item mandatori saja.
+    private static IEnumerable<Audit> FilterByResult(IEnumerable<Audit> audits, string? result)
+    {
+        if (string.IsNullOrEmpty(result) || result == "all") return audits;
+        bool wantPass = string.Equals(result, "pass", StringComparison.OrdinalIgnoreCase);
+        bool wantFail = string.Equals(result, "fail", StringComparison.OrdinalIgnoreCase);
+        if (!wantPass && !wantFail) return audits;
+
+        return audits.Where(a =>
+        {
+            var (total, pass, _) = AuditScoring.Count(a.Items);
+            bool isPass = AuditScoring.Rate(pass, total) >= 100;
+            return wantPass ? isPass : !isPass;
+        }).ToList();
     }
 
     // ---------------------------------------------------------------- Follow up

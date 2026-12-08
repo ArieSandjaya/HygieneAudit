@@ -34,6 +34,14 @@
                     </select>
                 </div>
                 <div class="col-lg-2 col-md-4 col-6">
+                    <label class="form-label">Hasil</label>
+                    <select class="form-select" data-bind="value: filter.result, event: { change: loadReport }">
+                        <option value="all">Semua</option>
+                        <option value="pass">Pass (100%)</option>
+                        <option value="fail">Fail (&lt; 100%)</option>
+                    </select>
+                </div>
+                <div class="col-lg-2 col-md-4 col-6">
                     <label class="form-label">Tipe</label>
                     <select class="form-select" data-bind="value: filter.type, event: { change: loadReport }">
                         <option value="all">Semua</option>
@@ -49,7 +57,7 @@
                     <label class="form-label">End Date</label>
                     <input type="date" class="form-control" data-bind="value: filter.to, css: { 'is-invalid': rangeInvalid }, event: { change: loadReport }" />
                 </div>
-                <div class="col-lg-4 col-md-8 col-12">
+                <div class="col-lg-2 col-md-4 col-12">
                     <label class="form-label">Cari Tenant</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bx bx-search"></i></span>
